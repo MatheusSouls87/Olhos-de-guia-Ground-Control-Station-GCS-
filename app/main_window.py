@@ -8,7 +8,6 @@ Projeto: Olhos de Águia
 import sys
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QMainWindow, QTabWidget, QVBoxLayout, QWidget, QTabBar
-
 from ui.mission_panel import MissionEditorTab
 
 class MainWindow(QMainWindow):
@@ -43,7 +42,7 @@ class MainWindow(QMainWindow):
 
   def init_ui(self):
     self.setWindowTitle("Olhos de Águia - Ground Control Station (GCS)")
-    self.setMaximumSize(1020, 720)
+    self.resize(1020, 720)
     self.setMinimumSize(800, 600)
 
     self.central_widget = QWidget()
