@@ -12,6 +12,6 @@ class MainWindow(QMainWindow):
         super().__init__()
 
         self.setWindowTitle("Olhos de Águia - Ground Control Station (GCS)")
-        self.setMaximumSize(1020, 720)
+        self.resize(1020, 720)
         self.setMinimumSize(800, 600)
 
