@@ -5,7 +5,8 @@ Responsabilidade: Inicializar a aplicação gráfica e abrir a janela principal.
 Projeto: Olhos de Águia
 """
 
-from qt_library import *
+import sys
+from PySide6.QtWidgets import QApplication
 from app.main_window import MainWindow
 
 if __name__ == "__main__":
