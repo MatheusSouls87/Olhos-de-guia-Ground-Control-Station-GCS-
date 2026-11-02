@@ -54,7 +54,6 @@ class MainWindow(QMainWindow):
 
   def setup_upper_text_bar(self):
     self.upper_bar = QWidget()
-    self.upper_bar.setFixedHeight(30)
 
     self.upper_bar.setStyleSheet("""
         QWidget {border-bottom: 1px solid #1e1f22;}
