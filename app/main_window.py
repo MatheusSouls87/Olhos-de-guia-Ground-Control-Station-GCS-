@@ -9,6 +9,7 @@ import sys
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QMainWindow, QTabWidget, QVBoxLayout, QWidget, QTabBar
 from ui.mission_panel import MissionEditorTab
+from ui.battery_widget import BatteryWidget
 
 class MainWindow(QMainWindow):
 
@@ -72,8 +73,8 @@ class MainWindow(QMainWindow):
 
     bar_layout.addSpacing(20)
 
-    self.battery_label = QLabel("Bateria: ---%", self.upper_bar)
-    bar_layout.addWidget(self.battery_label)
+    self.battery_widget = BatteryWidget(self.upper_bar)
+    bar_layout.addWidget(self.battery_widget)
 
     bar_layout.addStretch()
 

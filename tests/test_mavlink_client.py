@@ -1,7 +1,7 @@
-from communication.mavlink_client import MavLinkClient
+from communication.mavlink_client import MavlinkClient
 
 def main():
-    client = MavLinkClient(port="COM9", baud=115200)
+    client = MavlinkClient(port="COM9", baud=115200)
 
     print("Iniciando teste MAVLink...\n")
 
