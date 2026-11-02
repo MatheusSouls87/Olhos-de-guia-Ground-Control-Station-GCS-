@@ -46,6 +46,21 @@ class MavlinkClient:
             print(f"Erro na conexão: {error}")
             self.disconnect()
             return False
+
+    def receive_message(self):
+        if self.connection is None:
+            return None
+
+        try:
+            message = self.connection.recv_match(
+                blocking=False
+            )
+
+            return message
+
+        except Exception as error:
+            print(f"Erro ao receber mensagem MAVLink: {error}")
+            return None
     
     def disconnect(self):
         if self.connection is not None:

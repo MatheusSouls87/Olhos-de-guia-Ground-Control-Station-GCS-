@@ -6,6 +6,9 @@ Projeto: Olhos de Águia
 """
 
 import sys
+from PySide6.QtCore import QTimer
+from communication.mavlink_client import MavlinkClient
+from communication.telemetry import Telemetry
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QMainWindow, QTabWidget, QVBoxLayout, QWidget, QTabBar
 from ui.mission_panel import MissionEditorTab
@@ -19,6 +22,38 @@ class MainWindow(QMainWindow):
     self.setup_menus()
     self.setup_upper_text_bar()
     self.setup_tabs()
+
+    # Comunicação e telemetria
+    self.mavlink_client = None
+    self.telemetry = Telemetry()
+
+    # Temporizador para leitura periódica das mensagens
+    self.telemetry_timer = QTimer(self)
+    self.telemetry_timer.setInterval(100)
+    self.telemetry_timer.timeout.connect(self.update_telemetry)
+  
+  def start_telemetry_monitoring(self, mavlink_client):
+    self.mavlink_client = mavlink_client
+    self.telemetry_timer.start()
+
+  def update_telemetry(self):
+    if self.mavlink_client is None:
+        return
+
+    # Processa as mensagens disponíveis
+    for _ in range(50):
+        message = self.mavlink_client.receive_message()
+
+        if message is None:
+            break
+
+        if message.get_type() == "SYS_STATUS":
+            self.telemetry.process_sys_status(message)
+
+            self.battery_widget.update_battery(
+                self.telemetry.battery_percentage,
+                self.telemetry.battery_voltage
+            )
 
   def setup_menus(self):
     menubar = self.menuBar()
