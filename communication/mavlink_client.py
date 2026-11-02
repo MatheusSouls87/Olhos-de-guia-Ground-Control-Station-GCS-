@@ -4,3 +4,60 @@ Descrição: Gerencia a comunicação com o autopiloto por MAVLink.
 Responsabilidade: Estabelecer conexão, receber mensagens e transferir missões.
 Projeto: Olhos de Águia
 """
+
+from pymavlink import mavutil
+
+
+class MavlinkClient:
+
+    def __init__(self, port, baud=115200):
+        self.port = port
+        self.baud = baud
+
+        self.connection = None
+
+        self.target_system = None
+        self.target_component = None
+
+    def connect(self, timeout=10):
+        try:
+            print(f"Tentando conexão em {self.port}...")
+
+            self.connection = mavutil.mavlink_connection(self.port, baud=self.baud)
+
+            heartbeat = self.connection.wait_heartbeat(timeout=timeout)
+
+            if heartbeat is None:
+                print("Timeout: HEARTBEAT NÃO RECEBIDO.")
+
+                self.disconnect()
+                return False
+            
+            self.target_system = self.connection.target_system
+            self.target_component = self.connection.target_component
+
+            print("Conexão MAVLink estabelecida!")
+            print(f"Sistema: {self.target_system}")
+            print(f"Component: {self.target_component}")
+
+            return True
+
+        except Exception as error:
+            print(f"Erro na conexão: {error}")
+            self.disconnect()
+            return False
+    
+    def disconnect(self):
+        if self.connection is not None:
+            try:
+                self.connection.close()
+                print("Conexão MAVLink encerrada.")
+
+            except Exception as error:
+                print(f"Erro ao encerrar conexão: {error}")
+
+            finally:
+                self.connection = None
+        
+        self.target_system = None
+        self.target_component = None
