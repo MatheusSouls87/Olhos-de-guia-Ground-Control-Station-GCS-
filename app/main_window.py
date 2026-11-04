@@ -13,6 +13,7 @@ from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QMainWindow, QTabWidget, QVBoxLayout, QWidget, QTabBar
 from ui.mission_panel import MissionEditorTab
 from ui.battery_widget import BatteryWidget
+from time import monotonic
 
 class MainWindow(QMainWindow):
 
@@ -27,15 +28,33 @@ class MainWindow(QMainWindow):
     self.mavlink_client = None
     self.telemetry = Telemetry()
 
+    self.last_sys_status_time = None
+    self.sys_status_timeout = 3.0
+
+    # Monitoramento do HEARTBEAT
+    self.last_heartbeat_time = None
+    self.heartbeat_timeout = 3.0
+    self.vehicle_connected = False
+
     # Temporizador para leitura periódica das mensagens
     self.telemetry_timer = QTimer(self)
     self.telemetry_timer.setInterval(100)
     self.telemetry_timer.timeout.connect(self.update_telemetry)
   
   def start_telemetry_monitoring(self, mavlink_client):
-    self.mavlink_client = mavlink_client
-    self.telemetry_timer.start()
+    # Limpa possíveis dados da conexão anterior
+    self.telemetry.reset_battery()
+    self.battery_widget.reset_battery()
 
+    # Registra o novo cliente
+    self.mavlink_client = mavlink_client
+
+    self.last_sys_status_time = None
+    self.last_heartbeat_time = None
+    self.vehicle_connected = False
+
+    self.telemetry_timer.start()
+  
   def update_telemetry(self):
     if self.mavlink_client is None:
         return
@@ -47,13 +66,63 @@ class MainWindow(QMainWindow):
         if message is None:
             break
 
-        if message.get_type() == "SYS_STATUS":
+        if (message.get_type() == "HEARTBEAT" 
+            and self.mavlink_client.is_target_message(message)):
+            self.last_heartbeat_time = monotonic()
+
+            if not self.vehicle_connected:
+                self.vehicle_connected = True
+                self.info_label.setText("STATUS: Conectado")
+
+        if (message.get_type() == "SYS_STATUS" 
+            and self.mavlink_client.is_target_message(message)):
             self.telemetry.process_sys_status(message)
+
+            self.last_sys_status_time = monotonic()
 
             self.battery_widget.update_battery(
                 self.telemetry.battery_percentage,
                 self.telemetry.battery_voltage
             )
+
+    # Verifica perda de HEARTBEAT
+    if self.last_heartbeat_time is not None:
+        elapsed_time = monotonic() - self.last_heartbeat_time
+
+        if elapsed_time > self.heartbeat_timeout:
+            self.vehicle_connected = False
+            self.info_label.setText("STATUS: Sem comunicação")
+
+            self.last_heartbeat_time = None
+
+            self.telemetry.reset_battery()
+            self.battery_widget.reset_battery()
+            self.last_sys_status_time = None
+
+    # Verifica desatualização dos dados da bateria
+    if self.last_sys_status_time is not None:
+        elapsed_time = monotonic() - self.last_sys_status_time
+
+        if elapsed_time > self.sys_status_timeout:
+            self.telemetry.reset_battery()
+            self.battery_widget.reset_battery()
+            self.last_sys_status_time = None
+
+  def stop_telemetry_monitoring(self):
+    self.telemetry_timer.stop()
+
+    if self.mavlink_client is not None:
+        self.mavlink_client.disconnect()
+        self.mavlink_client = None
+
+    self.telemetry.reset_battery()
+    self.battery_widget.reset_battery()
+
+    self.last_sys_status_time = None
+    self.last_heartbeat_time = None
+    self.vehicle_connected = False
+
+    self.info_label.setText("STATUS: Desconectado")
 
   def setup_menus(self):
     menubar = self.menuBar()

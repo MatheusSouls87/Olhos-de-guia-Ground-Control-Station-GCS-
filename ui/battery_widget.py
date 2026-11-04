@@ -60,3 +60,8 @@ class BatteryWidget(QFrame):
             )
         else:
             self.status_label.setText(status)
+
+    def reset_battery(self):
+        self.percentage_label.setText("--%")
+        self.progress_bar.setValue(0)
+        self.status_label.setText("Carga indisponível")

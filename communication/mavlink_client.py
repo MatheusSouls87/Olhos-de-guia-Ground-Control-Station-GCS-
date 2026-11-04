@@ -76,3 +76,17 @@ class MavlinkClient:
         
         self.target_system = None
         self.target_component = None
+    
+    def is_target_message(self, message):
+        if self.target_system is None:
+            return False
+
+        source_system = message.get_srcSystem()
+        source_component = message.get_srcComponent()
+
+        autopilot_component = mavutil.mavlink.MAV_COMP_ID_AUTOPILOT1
+
+        return (
+            source_system == self.target_system
+            and source_component == autopilot_component
+        )

@@ -34,3 +34,8 @@ class Telemetry:
             self.battery_current = current
         else:
             self.battery_current = None
+
+    def reset_battery(self):
+        self.battery_percentage = None
+        self.battery_voltage = None
+        self.battery_current = None
