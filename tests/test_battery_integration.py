@@ -63,6 +63,56 @@ def main():
 
         window.start_telemetry_monitoring(client)
 
+        # Testa rejeição de mensagens de outras origens
+        client.messages.extend([
+            FakeMessage(
+                "HEARTBEAT",
+                source_system=2,
+                source_component=1
+            ),
+            FakeMessage(
+                "HEARTBEAT",
+                source_system=1,
+                source_component=2
+            )
+        ])
+
+        # Testa rejeição de SYS_STATUS de outras origens
+        client.messages.extend([
+            FakeMessage(
+                "SYS_STATUS",
+                source_system=2,
+                source_component=1,
+                battery_remaining=20,
+                voltage_battery=12000,
+                current_battery=500
+            ),
+            FakeMessage(
+                "SYS_STATUS",
+                source_system=1,
+                source_component=2,
+                battery_remaining=10,
+                voltage_battery=11000,
+                current_battery=600
+            )
+        ])
+
+        window.update_telemetry()
+
+        print("\n=== REJEIÇÃO DE TELEMETRIA EXTERNA ===")
+        print(f"Percentual: {window.battery_widget.percentage_label.text()}")
+
+        assert window.battery_widget.percentage_label.text() == "--%"
+        assert window.last_sys_status_time is None
+
+        window.update_telemetry()
+
+        print("=== REJEIÇÃO DE MENSAGENS ===")
+        print(window.info_label.text())
+
+        assert window.info_label.text() == "STATUS: Desconectado"
+        assert window.last_heartbeat_time is None
+
         # Recebimento normal
         client.messages.extend([
             FakeMessage("HEARTBEAT"),

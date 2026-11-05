@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QMainWindow, QT
 from ui.mission_panel import MissionEditorTab
 from ui.battery_widget import BatteryWidget
 from time import monotonic
+from ui.connection_panel import ConnectionPanel
 
 class MainWindow(QMainWindow):
 
@@ -211,11 +212,17 @@ class MainWindow(QMainWindow):
     layout = QVBoxLayout(widget)
     layout.setContentsMargins(15, 15, 15, 15)
 
+    # Painel de conexão
+    self.connection_panel = ConnectionPanel(widget)
+    layout.addWidget(self.connection_panel)
+
+    # Área de telemetria
     label = QLabel("Dados de Telemetria")
     label.setStyleSheet("font-size: 14px; font-weight: bold;")
 
     layout.addWidget(label)
     layout.addStretch()
+
     return widget
 
 # if __name__ == "__main__":
