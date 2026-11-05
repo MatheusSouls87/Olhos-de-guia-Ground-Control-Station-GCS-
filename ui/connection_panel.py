@@ -5,7 +5,6 @@ Responsabilidade: Exibir o estado da comunicação MAVLink e informações bási
 Projeto: Olhos de Águia
 """
 
-
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QWidget,
@@ -25,6 +24,7 @@ class ConnectionPanel(QWidget):
     # Sinais para comunicação com a janela principal
     connect_requested = Signal(str, int)
     disconnect_requested = Signal()
+    simulation_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -68,11 +68,13 @@ class ConnectionPanel(QWidget):
 
         self.connect_button = QPushButton("Conectar")
         self.disconnect_button = QPushButton("Desconectar")
+        self.simulation_button = QPushButton("Iniciar simulação")
 
         self.disconnect_button.setEnabled(False)
 
         button_layout.addWidget(self.connect_button)
         button_layout.addWidget(self.disconnect_button)
+        button_layout.addWidget(self.simulation_button)
 
         # Estado da conexão
         self.status_label = QLabel("STATUS: Desconectado")
@@ -87,9 +89,8 @@ class ConnectionPanel(QWidget):
         # Eventos dos botões
         self.refresh_button.clicked.connect(self.refresh_ports)
         self.connect_button.clicked.connect(self.request_connection)
-        self.disconnect_button.clicked.connect(
-            self.disconnect_requested.emit
-        )
+        self.disconnect_button.clicked.connect(self.disconnect_requested.emit)
+        self.simulation_button.clicked.connect(self.simulation_requested.emit)
 
     def refresh_ports(self):
         self.port_combo.clear()
@@ -105,7 +106,8 @@ class ConnectionPanel(QWidget):
         if not ports:
             self.port_combo.addItem("Nenhuma porta detectada", "")
 
-        self.connect_button.setEnabled(bool(ports))
+        self.has_ports = bool(ports)
+        self.connect_button.setEnabled(self.has_ports)
 
     def request_connection(self):
         port = self.port_combo.currentData()
@@ -120,13 +122,22 @@ class ConnectionPanel(QWidget):
         self.status_label.setText("STATUS: Conectando...")
         self.connect_button.setEnabled(False)
         self.disconnect_button.setEnabled(False)
+        self.simulation_button.setEnabled(False)
 
     def set_connected(self):
         self.status_label.setText("STATUS: Conectado")
         self.connect_button.setEnabled(False)
         self.disconnect_button.setEnabled(True)
+        self.simulation_button.setEnabled(False)
 
     def set_disconnected(self):
         self.status_label.setText("STATUS: Desconectado")
-        self.connect_button.setEnabled(True)
+        self.connect_button.setEnabled(self.has_ports)
         self.disconnect_button.setEnabled(False)
+        self.simulation_button.setEnabled(True)
+
+    def set_simulating(self):
+        self.status_label.setText("STATUS: Simulação ativa")
+        self.connect_button.setEnabled(False)
+        self.disconnect_button.setEnabled(True)
+        self.simulation_button.setEnabled(False)

@@ -6,7 +6,7 @@ Projeto: Olhos de Águia
 """
 
 import sys
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QTimer, QThread
 from communication.mavlink_client import MavlinkClient
 from communication.telemetry import Telemetry
 from PySide6.QtGui import QAction
@@ -14,12 +14,19 @@ from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QMainWindow, QT
 from ui.mission_panel import MissionEditorTab
 from ui.battery_widget import BatteryWidget
 from time import monotonic
+from communication.connection_worker import ConnectionWorker
 from ui.connection_panel import ConnectionPanel
+from communication.simulation_client import SimulationClient
 
 class MainWindow(QMainWindow):
 
   def __init__(self):
     super().__init__()
+
+    self.connection_thread = None
+    self.connection_worker = None
+    self._closing = False
+
     self.init_ui()
     self.setup_menus()
     self.setup_upper_text_bar()
@@ -214,6 +221,20 @@ class MainWindow(QMainWindow):
 
     # Painel de conexão
     self.connection_panel = ConnectionPanel(widget)
+
+    # Conexões dos sinais
+    self.connection_panel.connect_requested.connect(
+        self.start_connection
+    )
+
+    self.connection_panel.disconnect_requested.connect(
+        self.disconnect_vehicle
+    )
+
+    self.connection_panel.simulation_requested.connect(
+        self.start_simulation
+    )
+
     layout.addWidget(self.connection_panel)
 
     # Área de telemetria
@@ -224,6 +245,138 @@ class MainWindow(QMainWindow):
     layout.addStretch()
 
     return widget
+
+  def start_connection(self, port, baud):
+
+    # Impede tentativas simultâneas
+    if (
+        self.connection_thread is not None
+        and self.connection_thread.isRunning()
+    ):
+        return
+
+    self.connection_panel.set_connecting()
+
+    # Cria a thread
+    self.connection_thread = QThread(self)
+
+    # Cria o trabalhador
+    self.connection_worker = ConnectionWorker(port, baud)
+
+    # Transfere o trabalhador para a thread
+    self.connection_worker.moveToThread(self.connection_thread)
+
+    # Inicia a tentativa quando a thread começar
+    self.connection_thread.started.connect(
+        self.connection_worker.run
+    )
+
+    # Recebe os resultados
+    self.connection_worker.connection_succeeded.connect(
+        self.on_connection_succeeded
+    )
+
+    self.connection_worker.connection_failed.connect(
+        self.on_connection_failed
+    )
+
+    # Finaliza e libera os objetos
+    self.connection_worker.finished.connect(
+        self.connection_thread.quit
+    )
+
+    self.connection_worker.finished.connect(
+        self.connection_worker.deleteLater
+    )
+
+    self.connection_thread.finished.connect(
+        self.on_connection_thread_finished
+    )
+
+    self.connection_thread.finished.connect(
+        self.connection_thread.deleteLater
+    )
+
+    self.connection_thread.start()
+
+  def on_connection_succeeded(self, mavlink_client):
+    if self._closing:
+        mavlink_client.disconnect()
+        return
+
+    self.mavlink_client = mavlink_client
+    self.start_telemetry_monitoring(mavlink_client)
+    self.connection_panel.set_connected()
+    print("Conexão estabelecida com sucesso!")
+
+
+  def on_connection_failed(self, error_message):
+
+      self.connection_panel.set_disconnected()
+
+      self.connection_panel.status_label.setText(
+          f"STATUS: Falha na conexão"
+      )
+
+      print(f"Falha na conexão: {error_message}")
+
+
+  def on_connection_thread_finished(self):
+
+      self.connection_worker = None
+      self.connection_thread = None
+
+  def disconnect_vehicle(self):
+
+      self.stop_telemetry_monitoring()
+
+      self.connection_panel.set_disconnected()
+
+      print("Desconexão solicitada pelo usuário.")
+  
+  def closeEvent(self, event):
+    if (
+        self.connection_thread is not None
+        and self.connection_thread.isRunning()
+    ):
+        event.ignore()
+
+        if not self._closing:
+            self._closing = True
+            self.setEnabled(False)
+
+            self.connection_thread.finished.connect(self.close)
+
+        self.connection_thread.quit()
+        return
+
+    self.stop_telemetry_monitoring()
+    event.accept()
+
+  def start_simulation(self):
+
+    # Impede iniciar simulação durante outra conexão.
+    if (
+        self.connection_thread is not None
+        and self.connection_thread.isRunning()
+    ):
+        return
+
+    # Impede iniciar uma segunda conexão.
+    if self.mavlink_client is not None:
+        return
+
+    client = SimulationClient()
+
+    if client.connect():
+        self.start_telemetry_monitoring(client)
+        self.connection_panel.set_simulating()
+
+        self.info_label.setText(
+            "STATUS: Aguardando telemetria simulada"
+        )
+
+        print("Modo de simulação ativado!")
 
 # if __name__ == "__main__":
 #   app = QApplication(sys.argv)
