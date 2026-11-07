@@ -5,18 +5,16 @@ Responsabilidade: Organizar os painéis, menus e componentes da interface gráfi
 Projeto: Olhos de Águia
 """
 
-import sys
+from time import monotonic
 from PySide6.QtCore import QTimer, QThread
-from communication.mavlink_client import MavlinkClient
-from communication.telemetry import Telemetry
 from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QMainWindow, QTabWidget, QVBoxLayout, QWidget, QTabBar
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QMainWindow, QTabWidget, QVBoxLayout, QWidget, QTabBar
+from communication.telemetry import Telemetry
+from communication.connection_worker import ConnectionWorker
+from communication.simulation_client import SimulationClient
 from ui.mission_panel import MissionEditorTab
 from ui.battery_widget import BatteryWidget
-from time import monotonic
-from communication.connection_worker import ConnectionWorker
 from ui.connection_panel import ConnectionPanel
-from communication.simulation_client import SimulationClient
 
 class MainWindow(QMainWindow):
 

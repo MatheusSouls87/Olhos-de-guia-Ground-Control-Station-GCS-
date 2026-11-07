@@ -25,17 +25,26 @@ class MissionEditorTab(QWidget):
         editor_label.setStyleSheet("font-size: 14px; font-weight: bold;")
         left_layout.addWidget(editor_label)
         
-        removerWaypointBtn = QPushButton(text="Adicionar Waypoint")
-        removerWaypointBtn.setFixedSize(220, 40)
-        left_layout.addWidget(removerWaypointBtn)
+        self.add_waypoint_btn = QPushButton(text="Adicionar Waypoint")
+        self.add_waypoint_btn.setFixedSize(220, 40)
+        self.add_waypoint_btn.clicked.connect(self.on_add_waypoint_clicked)
+        left_layout.addWidget(self.add_waypoint_btn)
 
-        removerWaypointBtn = QPushButton(text="Remover Waypoint")
-        removerWaypointBtn.setFixedSize(220, 40)
-        left_layout.addWidget(removerWaypointBtn)
-        
+        self.remove_waypoint_btn = QPushButton(text="Remover Waypoint")
+        self.remove_waypoint_btn.setFixedSize(220, 40)
+        self.remove_waypoint_btn.clicked.connect(self.on_remove_waypoint_clicked)
+        left_layout.addWidget(self.remove_waypoint_btn)
+
         left_layout.addStretch()
 
         main_layout.addWidget(left_panel, 1)
 
         self.map_visualization = MapVisualization()
+        
         main_layout.addWidget(self.map_visualization, 3)
+
+    def on_add_waypoint_clicked(self):
+        self.map_visualization.add_waypoint()
+
+    def on_remove_waypoint_clicked(self):
+        self.map_visualization.remove_waypoint()
