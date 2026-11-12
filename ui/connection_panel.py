@@ -67,8 +67,13 @@ class ConnectionPanel(QWidget):
         button_layout = QHBoxLayout()
 
         self.connect_button = QPushButton("Conectar")
+        self.connect_button.setObjectName("primaryButton")
+
         self.disconnect_button = QPushButton("Desconectar")
+        self.disconnect_button.setObjectName("dangerButton")
+
         self.simulation_button = QPushButton("Iniciar simulação")
+        self.simulation_button.setObjectName("primaryButton")
 
         self.disconnect_button.setEnabled(False)
 
@@ -78,6 +83,8 @@ class ConnectionPanel(QWidget):
 
         # Estado da conexão
         self.status_label = QLabel("STATUS: Desconectado")
+        self.status_label.setObjectName("connectionStatus")
+        self.status_label.setProperty("state", "disconnected")
 
         connection_layout.addLayout(port_layout)
         connection_layout.addLayout(baud_layout)
@@ -118,26 +125,33 @@ class ConnectionPanel(QWidget):
 
         self.connect_requested.emit(port, baud)
 
+    def _set_status(self, text, state):
+        self.status_label.setText(text)
+        self.status_label.setProperty("state", state)
+        self.status_label.style().unpolish(self.status_label)
+        self.status_label.style().polish(self.status_label)
+        self.status_label.update()
+
     def set_connecting(self):
-        self.status_label.setText("STATUS: Conectando...")
+        self._set_status("STATUS: Conectando...", "connecting")
         self.connect_button.setEnabled(False)
         self.disconnect_button.setEnabled(False)
         self.simulation_button.setEnabled(False)
 
     def set_connected(self):
-        self.status_label.setText("STATUS: Conectado")
+        self._set_status("STATUS: Conectado", "connected")
         self.connect_button.setEnabled(False)
         self.disconnect_button.setEnabled(True)
         self.simulation_button.setEnabled(False)
 
     def set_disconnected(self):
-        self.status_label.setText("STATUS: Desconectado")
+        self._set_status("STATUS: Desconectado", "disconnected")
         self.connect_button.setEnabled(self.has_ports)
         self.disconnect_button.setEnabled(False)
         self.simulation_button.setEnabled(True)
 
     def set_simulating(self):
-        self.status_label.setText("STATUS: Simulação ativa")
+        self._set_status("STATUS: Simulação ativa", "simulation")
         self.connect_button.setEnabled(False)
         self.disconnect_button.setEnabled(True)
         self.simulation_button.setEnabled(False)

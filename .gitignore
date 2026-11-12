@@ -222,3 +222,7 @@ __marimo__/
 .vscode/
 
 .conda/
+
+.pytest_cache/
+__pycache__/
+*.pyc

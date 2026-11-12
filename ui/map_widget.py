@@ -46,18 +46,23 @@ class MapVisualization(QWidget):
             <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
             <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
             <style>
-                html, body, #map { height: 100%; margin: 0; padding: 0; }
-                .waypoint-badge {
-                    background-color: #007bff;
-                    color: white;
-                    border: 2px solid white;
-                    border-radius: 50%;
-                    text-align: center;
-                    font-weight: bold;
-                    font-size: 12px;
-                    line-height: 24px;
-                    box-shadow: 0 2px 5px rgba(0,0,0,0.3);
-                }
+                html, body, #map {
+                height: 100%;
+                margin: 0;
+                padding: 0;
+                background: #0B0E14;
+            }
+            .waypoint-badge {
+                background-color: #087BFF;
+                color: #FFFFFF;
+                border: 2px solid #58DFFF;
+                border-radius: 50%;
+                text-align: center;
+                font-weight: 700;
+                font-size: 12px;
+                line-height: 24px;
+                box-shadow: 0 0 10px rgba(8, 123, 255, 0.65);
+            }
             </style>
         </head>
         <body>
@@ -71,7 +76,7 @@ class MapVisualization(QWidget):
                 }).addTo(map);
 
                 var markers = [];
-                var polyline = L.polyline([], {color: 'blue', weight: 4}).addTo(map);
+                var polyline = L.polyline([], {color: '#087BFF', weight: 4, opacity: 0.95}).addTo(map);
                 var bridge = null;
 
                 new QWebChannel(qt.webChannelTransport, function(channel) {

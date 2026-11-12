@@ -21,16 +21,18 @@ class MissionEditorTab(QWidget):
         left_layout = QVBoxLayout(left_panel)
         left_layout.setContentsMargins(0, 0, 0, 0)
         
-        editor_label = QLabel("Nova Missão")
-        editor_label.setStyleSheet("font-size: 14px; font-weight: bold;")
+        editor_label = QLabel("PLANEJAMENTO DE MISSÃO")
+        editor_label.setObjectName("sectionTitle")
         left_layout.addWidget(editor_label)
         
         self.add_waypoint_btn = QPushButton(text="Adicionar Waypoint")
+        self.add_waypoint_btn.setObjectName("primaryButton")
         self.add_waypoint_btn.setFixedSize(220, 40)
         self.add_waypoint_btn.clicked.connect(self.on_add_waypoint_clicked)
         left_layout.addWidget(self.add_waypoint_btn)
 
         self.remove_waypoint_btn = QPushButton(text="Remover Waypoint")
+        self.remove_waypoint_btn.setObjectName("dangerButton")
         self.remove_waypoint_btn.setFixedSize(220, 40)
         self.remove_waypoint_btn.clicked.connect(self.on_remove_waypoint_clicked)
         left_layout.addWidget(self.remove_waypoint_btn)

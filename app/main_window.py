@@ -15,6 +15,7 @@ from communication.simulation_client import SimulationClient
 from ui.mission_panel import MissionEditorTab
 from ui.battery_widget import BatteryWidget
 from ui.connection_panel import ConnectionPanel
+from ui.telemetry_panel import TelemetryPanel
 
 class MainWindow(QMainWindow):
 
@@ -41,6 +42,8 @@ class MainWindow(QMainWindow):
     self.last_heartbeat_time = None
     self.heartbeat_timeout = 3.0
     self.vehicle_connected = False
+    self._last_event_times = {}
+    self._seen_battery_message = False
 
     # Temporizador para leitura periódica das mensagens
     self.telemetry_timer = QTimer(self)
@@ -49,7 +52,7 @@ class MainWindow(QMainWindow):
   
   def start_telemetry_monitoring(self, mavlink_client):
     # Limpa possíveis dados da conexão anterior
-    self.telemetry.reset_battery()
+    self.telemetry.reset()
     self.battery_widget.reset_battery()
 
     # Registra o novo cliente
@@ -58,6 +61,10 @@ class MainWindow(QMainWindow):
     self.last_sys_status_time = None
     self.last_heartbeat_time = None
     self.vehicle_connected = False
+    self._last_event_times.clear()
+    self._seen_battery_message = False
+    self.telemetry_panel.update_data(self.telemetry, False)
+    self.telemetry_panel.add_event("CONEXÃO", "Monitoramento iniciado; aguardando mensagens do autopiloto.")
 
     self.telemetry_timer.start()
   
@@ -65,54 +72,97 @@ class MainWindow(QMainWindow):
     if self.mavlink_client is None:
         return
 
-    # Processa as mensagens disponíveis
     for _ in range(50):
         message = self.mavlink_client.receive_message()
-
         if message is None:
             break
+        if not self.mavlink_client.is_target_message(message):
+            continue
 
-        if (message.get_type() == "HEARTBEAT" 
-            and self.mavlink_client.is_target_message(message)):
-            self.last_heartbeat_time = monotonic()
+        message_type = message.get_type()
+        now = monotonic()
 
+        if message_type == "HEARTBEAT":
+            self.last_heartbeat_time = now
+            self.telemetry.process_heartbeat(message)
             if not self.vehicle_connected:
                 self.vehicle_connected = True
                 self.info_label.setText("STATUS: Conectado")
+                self.telemetry_panel.add_event("HEARTBEAT", "Comunicação com o autopiloto estabelecida.")
 
-        if (message.get_type() == "SYS_STATUS" 
-            and self.mavlink_client.is_target_message(message)):
+        elif message_type == "SYS_STATUS":
+            first_battery_message = self.last_sys_status_time is None
             self.telemetry.process_sys_status(message)
-
-            self.last_sys_status_time = monotonic()
-
+            self.last_sys_status_time = now
             self.battery_widget.update_battery(
                 self.telemetry.battery_percentage,
                 self.telemetry.battery_voltage
             )
+            if first_battery_message:
+                self.telemetry_panel.add_event(
+                    "SYS_STATUS",
+                    "Mensagem recebida. Verifique os campos de bateria exibidos no painel."
+                )
 
-    # Verifica perda de HEARTBEAT
+        elif message_type == "BATTERY_STATUS":
+            self.telemetry.process_battery_status(message)
+            self.battery_widget.update_battery(
+                self.telemetry.battery_percentage,
+                self.telemetry.battery_voltage
+            )
+            if not self._seen_battery_message:
+                self.telemetry_panel.add_event(
+                    "BATTERY_STATUS",
+                    "Mensagem de bateria recebida; dados atualizados pelo pacote de bateria."
+                )
+                self._seen_battery_message = True
+
+        elif message_type == "GPS_RAW_INT":
+            self.telemetry.process_gps_raw_int(message)
+            self._log_throttled("GPS_RAW_INT", "Dados brutos de GPS recebidos.", 5.0)
+
+        elif message_type == "GLOBAL_POSITION_INT":
+            self.telemetry.process_global_position_int(message)
+            self._log_throttled("GLOBAL_POSITION_INT", "Posição e velocidade atualizadas.", 5.0)
+
+        elif message_type == "STATUSTEXT":
+            text = getattr(message, "text", "")
+            if isinstance(text, bytes):
+                text = text.decode("utf-8", errors="replace")
+            text = str(text).strip("\x00 ")
+            severity_value = getattr(message, "severity", 6)
+            severity = "error" if severity_value <= 3 else ("warning" if severity_value <= 4 else "info")
+            self.telemetry_panel.add_event("STATUSTEXT", text or "Mensagem sem texto", severity)
+
+        self.telemetry_panel.update_data(self.telemetry, self.vehicle_connected)
+
     if self.last_heartbeat_time is not None:
-        elapsed_time = monotonic() - self.last_heartbeat_time
-
-        if elapsed_time > self.heartbeat_timeout:
+        if monotonic() - self.last_heartbeat_time > self.heartbeat_timeout:
             self.vehicle_connected = False
             self.info_label.setText("STATUS: Sem comunicação")
-
+            self.telemetry_panel.add_event("HEARTBEAT", "Tempo limite excedido; sem heartbeat recente.", "warning")
             self.last_heartbeat_time = None
-
             self.telemetry.reset_battery()
             self.battery_widget.reset_battery()
             self.last_sys_status_time = None
+            self.telemetry_panel.update_data(self.telemetry, False)
 
-    # Verifica desatualização dos dados da bateria
     if self.last_sys_status_time is not None:
-        elapsed_time = monotonic() - self.last_sys_status_time
-
-        if elapsed_time > self.sys_status_timeout:
+        if monotonic() - self.last_sys_status_time > self.sys_status_timeout:
             self.telemetry.reset_battery()
             self.battery_widget.reset_battery()
             self.last_sys_status_time = None
+            self.telemetry_panel.add_event(
+                "BATERIA", "SYS_STATUS não recebido dentro do intervalo esperado; dados de bateria limpos.", "warning"
+            )
+            self.telemetry_panel.update_data(self.telemetry, self.vehicle_connected)
+
+  def _log_throttled(self, key, description, interval):
+    now = monotonic()
+    previous = self._last_event_times.get(key, 0)
+    if now - previous >= interval:
+        self.telemetry_panel.add_event(key, description)
+        self._last_event_times[key] = now
 
   def stop_telemetry_monitoring(self):
     self.telemetry_timer.stop()
@@ -121,12 +171,14 @@ class MainWindow(QMainWindow):
         self.mavlink_client.disconnect()
         self.mavlink_client = None
 
-    self.telemetry.reset_battery()
+    self.telemetry.reset()
     self.battery_widget.reset_battery()
 
     self.last_sys_status_time = None
     self.last_heartbeat_time = None
     self.vehicle_connected = False
+    self.telemetry_panel.update_data(self.telemetry, False)
+    self.telemetry_panel.add_event("CONEXÃO", "Monitoramento encerrado.")
 
     self.info_label.setText("STATUS: Desconectado")
 
@@ -165,19 +217,19 @@ class MainWindow(QMainWindow):
   def setup_upper_text_bar(self):
     self.upper_bar = QWidget()
 
-    self.upper_bar.setStyleSheet("""
-        QWidget {border-bottom: 1px solid #1e1f22;}
-        QLabel {font-size: 14px; font-weight: bold;}""")
+    self.upper_bar.setObjectName("upperBar")
 
     bar_layout = QHBoxLayout(self.upper_bar)
     bar_layout.setContentsMargins(15, 0, 15, 15)
 
-    self.title_label = QLabel("Ground Control Station (GCS)", self.upper_bar)
+    self.title_label = QLabel("GROUND CONTROL STATION", self.upper_bar)
+    self.title_label.setObjectName("appTitle")
     bar_layout.addWidget(self.title_label)
 
     bar_layout.addSpacing(20)
 
     self.info_label = QLabel("STATUS: Desconectado", self.upper_bar)
+    self.info_label.setObjectName("statusLabel")
     bar_layout.addWidget(self.info_label)
 
     bar_layout.addSpacing(20)
@@ -235,12 +287,9 @@ class MainWindow(QMainWindow):
 
     layout.addWidget(self.connection_panel)
 
-    # Área de telemetria
-    label = QLabel("Dados de Telemetria")
-    label.setStyleSheet("font-size: 14px; font-weight: bold;")
-
-    layout.addWidget(label)
-    layout.addStretch()
+    # Painel interno de dados e diagnóstico MAVLink
+    self.telemetry_panel = TelemetryPanel(widget)
+    layout.addWidget(self.telemetry_panel)
 
     return widget
 
@@ -312,8 +361,9 @@ class MainWindow(QMainWindow):
 
       self.connection_panel.set_disconnected()
 
-      self.connection_panel.status_label.setText(
-          f"STATUS: Falha na conexão"
+      self.connection_panel._set_status(
+          "STATUS: Falha na conexão",
+          "error"
       )
 
       print(f"Falha na conexão: {error_message}")
