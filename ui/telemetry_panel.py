@@ -57,8 +57,8 @@ class TelemetryPanel(QWidget):
         self.event_log.setReadOnly(True)
         self.event_log.setMaximumBlockCount(500)
         self.event_log.setPlaceholderText("As mensagens relevantes recebidas do autopiloto aparecerão aqui.")
-        self.event_log.setMinimumHeight(170)
-        layout.addWidget(self.event_log)
+        self.event_log.setMinimumHeight(350)
+        layout.addWidget(self.event_log, 1)
 
     def update_data(self, telemetry, connected):
         self.values["vehicle"].setText(
