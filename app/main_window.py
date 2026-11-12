@@ -285,11 +285,11 @@ class MainWindow(QMainWindow):
         self.start_simulation
     )
 
-    layout.addWidget(self.connection_panel)
+    layout.addWidget(self.connection_panel, 0)
 
     # Painel interno de dados e diagnóstico MAVLink
     self.telemetry_panel = TelemetryPanel(widget)
-    layout.addWidget(self.telemetry_panel)
+    layout.addWidget(self.telemetry_panel, 1)
 
     return widget
 

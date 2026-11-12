@@ -9,6 +9,7 @@ class Telemetry:
         self.battery_percentage = None
         self.battery_voltage = None  # mV
         self.battery_current = None  # cA
+        self.battery_message_received = False
         self.gps_fix_type = None
         self.satellites_visible = None
         self.latitude = None
@@ -20,26 +21,50 @@ class Telemetry:
         self.armed = None
 
     def process_sys_status(self, message):
-        percentage = getattr(message, "battery_remaining", None)
-        self.battery_percentage = (
-            percentage if percentage is not None and 0 <= percentage <= 100 else None
-        )
-        voltage = getattr(message, "voltage_battery", None)
-        self.battery_voltage = voltage if voltage is not None and voltage >= 0 else None
-        current = getattr(message, "current_battery", None)
-        self.battery_current = current if current is not None and current >= 0 else None
+        self.battery_message_received = True
 
-    def process_battery_status(self, message):
         percentage = getattr(message, "battery_remaining", None)
+
         if percentage is not None and 0 <= percentage <= 100:
             self.battery_percentage = percentage
-        voltages = getattr(message, "voltages", None)
-        if voltages:
-            valid = [v for v in voltages if v not in (0, 65535)]
-            if valid:
-                self.battery_voltage = sum(valid)
+
+        # Tensão em milivolts
+        voltage = getattr(message, "voltage_battery", None)
+
+        if voltage is not None and voltage not in (-1, 65535) and voltage >= 0:
+            self.battery_voltage = voltage
+
+        #Corrente em centiamperes
         current = getattr(message, "current_battery", None)
+
         if current is not None and current >= 0:
+            self.battery_current = current
+
+    def process_battery_status(self, message):
+        self.battery_message_received = True
+
+        percentage = getattr(message, "battery_remaining", None)
+
+        if percentage is not None and 0 <= percentage <= 100:
+            self.battery_percentage = percentage
+
+        #Soma das tensões individuais das células (mV)
+        voltages = getattr(message, "voltages", None)
+
+        if voltages:
+            valid_voltages = [
+                voltage
+                for voltage in voltages
+                if voltage not in (0, 65535)
+            ]
+
+            if valid_voltages:
+                self.battery_voltage = sum(valid_voltages)
+
+        #Corrente em centiamperes
+        current = getattr(message, "current_battery", None)
+
+        if current is not None and current == 0:
             self.battery_current = current
 
     def process_gps_raw_int(self, message):
@@ -79,3 +104,4 @@ class Telemetry:
         self.battery_percentage = None
         self.battery_voltage = None
         self.battery_current = None
+        self.battery_message_received = None
