@@ -12,7 +12,7 @@ from ui.theme import apply_brs_theme
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
-    apply_brs_theme(app)
+    #apply_brs_theme(app)
     main_window = MainWindow()
     main_window.show()
     sys.exit(app.exec())
