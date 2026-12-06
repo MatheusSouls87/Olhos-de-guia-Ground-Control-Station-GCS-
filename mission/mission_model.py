@@ -26,7 +26,6 @@ class MissionModel(QWidget):
         desc = QLabel("Crie e ordene a sequência de comandos da sua missão.")
         main_layout.addWidget(desc)
 
-        # Scroll Area for Dynamic Rows
         self.scroll_area = QScrollArea()
         self.scroll_area.setWidgetResizable(True)
         
@@ -37,13 +36,10 @@ class MissionModel(QWidget):
         self.scroll_area.setWidget(self.container_widget)
         main_layout.addWidget(self.scroll_area)
 
-        # List to track all added command rows
         self.command_rows = []
 
-        # Add the first command row by default
         self.add_command_row()
 
-        # Button to add more commands
         add_btn = QPushButton("+ Adicionar Comando")
         add_btn.clicked.connect(self.add_command_row)
         main_layout.addWidget(add_btn)
@@ -53,12 +49,10 @@ class MissionModel(QWidget):
         row_layout = QHBoxLayout(row_widget)
         row_layout.setContentsMargins(0, 0, 0, 0)
 
-        # 1. Dropdown for action
         action_combo = QComboBox()
         action_combo.addItems(["Mover para frente", "Mover para trás", "Virar à direita", "Virar à esquerda"])
         row_layout.addWidget(action_combo)
 
-        # 2. Number input field (meters)
         distance_spinbox = QDoubleSpinBox()
         distance_spinbox.setRange(0.0, 100.0)
         distance_spinbox.setValue(1.0)
@@ -68,16 +62,13 @@ class MissionModel(QWidget):
         unit_label = QLabel("metros")
         row_layout.addWidget(unit_label)
 
-        # 3. Delete button for this row
         delete_btn = QPushButton("🗑️")
         delete_btn.setFixedWidth(40)
         delete_btn.clicked.connect(lambda: self.remove_command_row(row_widget))
         row_layout.addWidget(delete_btn)
 
-        # Add row to container layout
         self.commands_layout.addWidget(row_widget)
         
-        # Keep track of widgets in this row
         self.command_rows.append({
             "widget": row_widget,
             "combo": action_combo,

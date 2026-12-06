@@ -34,15 +34,18 @@ class BatteryWidget(QFrame):
         main_layout.addWidget(self.status_label)
     
     def update_battery(self, percentage, voltage=None):
-        # Verifica se o percentual recebido é válido
-        if percentage is None or not 0 <= percentage <= 100:
+        has_voltage = voltage is not None and voltage >= 0
+        voltage_text = f"{voltage / 1000:.2f} V" if has_voltage else None
+
+        if percentage is None or not (0 <= percentage <= 100):
             self.percentage_label.setText("--%")
             self.progress_bar.setValue(0)
-            self.status_label.setText("Carga indisponível")
+            self.status_label.setText(
+                f"Sem % • {voltage_text}" if voltage_text else "Carga indisponível"
+            )
             return
 
         percentage = int(percentage)
-
         self.percentage_label.setText(f"{percentage}%")
         self.progress_bar.setValue(percentage)
 
@@ -53,11 +56,8 @@ class BatteryWidget(QFrame):
         else:
             status = "Bateria normal"
 
-        if voltage is not None and voltage >= 0:
-            voltage_v = voltage / 1000
-            self.status_label.setText(
-                f"{status} • {voltage_v:.2f} V"
-            )
+        if voltage_text:
+            self.status_label.setText(f"{status} • {voltage_text}")
         else:
             self.status_label.setText(status)
 

@@ -40,6 +40,14 @@ class MavlinkClient:
             print(f"Sistema: {self.target_system}")
             print(f"Component: {self.target_component}")
 
+            self.connection.mav.request_data_stream_send(
+            self.target_system,
+            self.target_component,
+            mavutil.mavlink.MAV_DATA_STREAM_ALL,
+            4,  # 4 Hz
+            1,  # start
+)
+
             return True
 
         except Exception as error:

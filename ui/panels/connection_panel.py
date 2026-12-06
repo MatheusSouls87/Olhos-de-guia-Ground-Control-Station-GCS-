@@ -29,6 +29,7 @@ class ConnectionPanel(QWidget):
     
     client_ready = Signal(object)
     connection_status_changed = Signal(str)
+    connection_state_changed = Signal(str)
     connection_failed = Signal(str)
     shutdown_ready = Signal()
 
@@ -49,9 +50,18 @@ class ConnectionPanel(QWidget):
 
     def setup_ui(self):
         main_layout = QVBoxLayout(self)
+        main_layout.setContentsMargins(0, 0, 0, 0)
 
-        connection_group = QGroupBox("Conexão com a Aeronave")
-        connection_layout = QVBoxLayout(connection_group)
+        panel_widget = QWidget()
+        panel_layout = QVBoxLayout(panel_widget)
+        panel_layout.setContentsMargins(0, 0, 0, 0)
+        panel_layout.setSpacing(10)
+
+        header_label = QLabel("Conexão com a Aeronave")
+        header_label.setStyleSheet("font-size: 14px; font-weight: bold;")
+
+        self.status_label = QLabel("STATUS: Desconectado")
+        self.status_label.setProperty("state", "disconnected")
 
         port_layout = QHBoxLayout()
         port_layout.addWidget(QLabel("Porta:"))
@@ -73,25 +83,27 @@ class ConnectionPanel(QWidget):
         button_layout = QHBoxLayout()
 
         self.connect_button = QPushButton("Conectar")
+        self.connect_button.setFixedHeight(40)
 
         self.disconnect_button = QPushButton("Desconectar")
+        self.disconnect_button.setFixedHeight(40)
         self.disconnect_button.setEnabled(False)
 
         self.simulation_button = QPushButton("Iniciar simulação")
+        self.simulation_button.setFixedHeight(40)
 
         button_layout.addWidget(self.connect_button)
         button_layout.addWidget(self.disconnect_button)
         button_layout.addWidget(self.simulation_button)
 
-        self.status_label = QLabel("STATUS: Desconectado")
-        self.status_label.setProperty("state", "disconnected")
+        panel_layout.addWidget(header_label)
+        panel_layout.addWidget(self.status_label)
+        panel_layout.addLayout(port_layout)
+        panel_layout.addLayout(baud_layout)
+        panel_layout.addLayout(button_layout)
+        panel_layout.addStretch()
 
-        connection_layout.addWidget(self.status_label)
-        connection_layout.addLayout(port_layout)
-        connection_layout.addLayout(baud_layout)
-        connection_layout.addLayout(button_layout)
-
-        main_layout.addWidget(connection_group)
+        main_layout.addWidget(panel_widget)
 
         self.refresh_button.clicked.connect(self.refresh_ports)
         self.connect_button.clicked.connect(self.request_connection)
@@ -133,6 +145,7 @@ class ConnectionPanel(QWidget):
         self.status_label.style().polish(self.status_label)
         self.status_label.update()
         self.connection_status_changed.emit(text)
+        self.connection_state_changed.emit(state)
 
     def set_connecting(self):
         self._set_status("STATUS: Conectando...", "connecting")

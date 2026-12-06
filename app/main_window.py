@@ -79,15 +79,27 @@ class MainWindow(QMainWindow):
 
         self.status_label = QLabel("STATUS: Desconectado")
         self.status_label.setObjectName("statusLabel")
+        self.status_label.setProperty("state", "disconnected")
 
         self.battery_widget = BatteryWidget()
 
         bar_layout.addWidget(self.title_label)
         bar_layout.addWidget(self.status_label)
-        bar_layout.addWidget(self.battery_widget)
         bar_layout.addStretch()
+        bar_layout.addWidget(self.battery_widget)
 
         self.main_layout.addWidget(self.upper_bar)
+
+    def _set_status_state(self, state):
+        self.status_label.setProperty("state", state)
+        self.status_label.style().unpolish(self.status_label)
+        self.status_label.style().polish(self.status_label)
+        self.status_label.update()
+
+    def _on_telemetry_status_changed(self, text):
+        if self.status_label.property("state") == "simulation":
+            return
+        self.status_label.setText(text)
 
     def setup_navigation_tabs(self):
         self.tab_widget = QTabWidget()
@@ -119,8 +131,13 @@ class MainWindow(QMainWindow):
         msg_box.setText("Selecione um tipo de missão:")
 
         btn_waypoints = msg_box.addButton("Missão com Waypoints", QMessageBox.AcceptRole)
+        btn_waypoints.setToolTip("Define uma rota pré-definida por meio de pontos geográficos para automatizar uma missão")
+
         btn_model = msg_box.addButton("Modelo de Missão", QMessageBox.AcceptRole)
+        btn_model.setToolTip("Cria uma missão utilizando um template e comandos pré-definidos.")
+
         btn_cancel = msg_box.addButton("Cancelar", QMessageBox.RejectRole)
+
 
         msg_box.exec()
 
@@ -151,6 +168,9 @@ class MainWindow(QMainWindow):
         self.connection_panel.connection_status_changed.connect(
             self.status_label.setText
         )
+        self.connection_panel.connection_state_changed.connect(
+            self._set_status_state
+        )
         self.connection_panel.connection_failed.connect(
             self.on_connection_failed
         )
@@ -158,7 +178,7 @@ class MainWindow(QMainWindow):
             self.close
         )
         self.telemetry_panel.status_changed.connect(
-            self.status_label.setText
+            self._on_telemetry_status_changed
         )
         self.telemetry_panel.battery_updated.connect(
             self.battery_widget.update_battery
@@ -174,6 +194,7 @@ class MainWindow(QMainWindow):
         self.telemetry_panel.stop_monitoring()
         self.connection_panel.disconnect_vehicle()
         self.status_label.setText("STATUS: Desconectado")
+        self._set_status_state("disconnected")
 
     def on_connection_failed(self, error_message):
         print(f"Falha na conexão: {error_message}")
