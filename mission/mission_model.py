@@ -1,14 +1,30 @@
 """
 Arquivo: mission_model.py
 Descrição: Define a estrutura de dados de uma missão.
-Responsabilidade: Representar os pontos de passagem, coordenadas e altitudes.
+Responsabilidade: Representar os pontos de passagem, comandos e parâmetros de voo.
 Projeto: Olhos de Águia
 """
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, 
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QComboBox, QDoubleSpinBox, QPushButton, QScrollArea
 )
 from PySide6.QtCore import Qt
+
+
+COMMAND_SPECS = [
+    {"id": "takeoff", "label": "Decolar", "unit": "", "min": 0.0, "max": 0.0, "default": 0.0, "step": 0.0, "has_value": False},
+    {"id": "climb", "label": "Subir (Altitude)", "unit": "m", "min": 0.5, "max": 120.0, "default": 3.0, "step": 0.5, "has_value": True},
+    {"id": "descend", "label": "Descer (Altitude)", "unit": "m", "min": 0.5, "max": 120.0, "default": 3.0, "step": 0.5, "has_value": True},
+    {"id": "forward", "label": "Avançar", "unit": "m", "min": 0.5, "max": 500.0, "default": 1.0, "step": 1.0, "has_value": True},
+    {"id": "backward", "label": "Recuar", "unit": "m", "min": 0.5, "max": 500.0, "default": 1.0, "step": 1.0, "has_value": True},
+    {"id": "strafe_right", "label": "Deslocar à direita", "unit": "m", "min": 0.5, "max": 500.0, "default": 1.0, "step": 1.0, "has_value": True},
+    {"id": "strafe_left", "label": "Deslocar à esquerda", "unit": "m", "min": 0.5, "max": 500.0, "default": 1.0, "step": 1.0, "has_value": True},
+    {"id": "yaw_right", "label": "Girar horário (Yaw)", "unit": "°", "min": 1.0, "max": 360.0, "default": 90.0, "step": 5.0, "has_value": True},
+    {"id": "yaw_left", "label": "Girar anti-horário (Yaw)", "unit": "°", "min": 1.0, "max": 360.0, "default": 90.0, "step": 5.0, "has_value": True},
+    {"id": "hover", "label": "Pairar / Aguardar", "unit": "s", "min": 0.5, "max": 300.0, "default": 3.0, "step": 0.5, "has_value": True},
+    {"id": "land", "label": "Pousar", "unit": "", "min": 0.0, "max": 0.0, "default": 0.0, "step": 0.0, "has_value": False},
+]
+
 
 class MissionModel(QWidget):
     def __init__(self, parent=None):
@@ -23,16 +39,16 @@ class MissionModel(QWidget):
         title.setStyleSheet("font-size: 14px; font-weight: bold;")
         main_layout.addWidget(title)
 
-        desc = QLabel("Crie e ordene a sequência de comandos da sua missão.")
+        desc = QLabel("Crie e ordene a sequência de comandos de voo da missão.")
         main_layout.addWidget(desc)
 
         self.scroll_area = QScrollArea()
         self.scroll_area.setWidgetResizable(True)
-        
+
         self.container_widget = QWidget()
         self.commands_layout = QVBoxLayout(self.container_widget)
         self.commands_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        
+
         self.scroll_area.setWidget(self.container_widget)
         main_layout.addWidget(self.scroll_area)
 
@@ -50,16 +66,16 @@ class MissionModel(QWidget):
         row_layout.setContentsMargins(0, 0, 0, 0)
 
         action_combo = QComboBox()
-        action_combo.addItems(["Mover para frente", "Mover para trás", "Virar à direita", "Virar à esquerda"])
+        for spec in COMMAND_SPECS:
+            action_combo.addItem(spec["label"], userData=spec)
         row_layout.addWidget(action_combo)
 
-        distance_spinbox = QDoubleSpinBox()
-        distance_spinbox.setRange(0.0, 100.0)
-        distance_spinbox.setValue(1.0)
-        distance_spinbox.setSingleStep(0.5)
-        row_layout.addWidget(distance_spinbox)
+        value_spinbox = QDoubleSpinBox()
+        value_spinbox.setDecimals(1)
+        row_layout.addWidget(value_spinbox)
 
-        unit_label = QLabel("metros")
+        unit_label = QLabel("")
+        unit_label.setFixedWidth(24)
         row_layout.addWidget(unit_label)
 
         delete_btn = QPushButton("🗑️")
@@ -67,13 +83,37 @@ class MissionModel(QWidget):
         delete_btn.clicked.connect(lambda: self.remove_command_row(row_widget))
         row_layout.addWidget(delete_btn)
 
-        self.commands_layout.addWidget(row_widget)
-        
-        self.command_rows.append({
+        row_data = {
             "widget": row_widget,
             "combo": action_combo,
-            "spinbox": distance_spinbox
-        })
+            "spinbox": value_spinbox,
+            "unit_label": unit_label,
+        }
+
+        action_combo.currentIndexChanged.connect(
+            lambda idx, data=row_data: self._sync_row_to_command(data, idx)
+        )
+        self._sync_row_to_command(row_data, action_combo.currentIndex())
+
+        self.commands_layout.addWidget(row_widget)
+        self.command_rows.append(row_data)
+
+    def _sync_row_to_command(self, row_data, index):
+        spec = row_data["combo"].itemData(index)
+        spinbox = row_data["spinbox"]
+        unit_label = row_data["unit_label"]
+
+        if not spec["has_value"]:
+            spinbox.setVisible(False)
+            spinbox.setValue(0.0)
+            unit_label.setText("")
+            return
+
+        spinbox.setVisible(True)
+        spinbox.setRange(spec["min"], spec["max"])
+        spinbox.setSingleStep(spec["step"])
+        spinbox.setValue(spec["default"])
+        unit_label.setText(spec["unit"])
 
     def remove_command_row(self, row_widget):
         if len(self.command_rows) <= 1:
@@ -84,11 +124,13 @@ class MissionModel(QWidget):
         row_widget.deleteLater()
 
     def get_mission_data(self):
-        """Method to extract all steps when saving or running the mission."""
         sequence = []
         for row in self.command_rows:
+            spec = row["combo"].currentData()
             sequence.append({
-                "action": row["combo"].currentText(),
-                "distance": row["spinbox"].value()
+                "command": spec["id"],
+                "label": spec["label"],
+                "value": row["spinbox"].value() if spec["has_value"] else None,
+                "unit": spec["unit"],
             })
         return sequence
