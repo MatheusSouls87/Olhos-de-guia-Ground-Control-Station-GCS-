@@ -35,11 +35,11 @@ class MissionEditorTab(QWidget):
         left_panel = QWidget()
         left_layout = QVBoxLayout(left_panel)
         left_layout.setContentsMargins(0, 0, 0, 0)
-        
+
         editor_label = QLabel("Missão por Waypoints")
         editor_label.setStyleSheet("font-size: 14px; font-weight: bold;")
         left_layout.addWidget(editor_label)
-        
+
         self.add_waypoint_btn = QPushButton(text="Adicionar Waypoint")
         self.add_waypoint_btn.setFixedSize(220, 40)
         self.add_waypoint_btn.clicked.connect(self.on_add_waypoint_clicked)
@@ -47,7 +47,7 @@ class MissionEditorTab(QWidget):
 
         self.remove_waypoint_btn = QPushButton(text="Remover Waypoint")
         self.remove_waypoint_btn.setFixedSize(220, 40)
-        self.remove_waypoint_btn.clicked.connect(self.on_on_remove_waypoint_clicked)
+        self.remove_waypoint_btn.clicked.connect(self.on_remove_waypoint_clicked)
         left_layout.addWidget(self.remove_waypoint_btn)
 
         left_layout.addStretch()
@@ -62,6 +62,43 @@ class MissionEditorTab(QWidget):
         if hasattr(self, 'map_visualization'):
             self.map_visualization.add_waypoint()
 
-    def on_on_remove_waypoint_clicked(self):
+    def on_remove_waypoint_clicked(self):
         if hasattr(self, 'map_visualization'):
             self.map_visualization.remove_waypoint()
+
+    def get_mission_data(self):
+        """Returns the complete mission data."""
+
+        if self.mission_type == "model":
+            return {
+                "mission_type": "model",
+                "commands": self.model_widget.get_mission_data(),
+                "waypoints": [],
+            }
+
+        elif self.mission_type == "waypoints":
+            return {
+                "mission_type": "waypoints",
+                "commands": [],
+                "waypoints": self.map_visualization.get_mission_data(),
+            }
+
+        raise ValueError(
+            f"Tipo de missão inválido: {self.mission_type}"
+        )
+
+    def load_mission_data(self, mission_data):
+        """Loads mission data into the appropriate editor."""
+
+        if mission_data.get("mission_type") != self.mission_type:
+            raise ValueError("Tipo de missão incompatível.")
+
+        if self.mission_type == "model":
+            self.model_widget.load_mission_data(
+                mission_data.get("commands", [])
+            )
+
+        elif self.mission_type == "waypoints":
+            self.map_visualization.load_mission_data(
+                mission_data.get("waypoints", [])
+            )

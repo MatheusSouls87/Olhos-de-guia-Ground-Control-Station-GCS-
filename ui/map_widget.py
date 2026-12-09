@@ -6,9 +6,11 @@ Projeto: Olhos de Águia
 """
 
 import json
-from PySide6.QtWidgets import QWidget, QVBoxLayout
+from PySide6.QtCore import QObject, QUrl, Signal, Slot
+from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtCore import Slot, QObject, Signal
+from PySide6.QtWidgets import QVBoxLayout, QWidget
+
 
 class MapBridge(QObject):
     waypointMoved = Signal(int, float, float)
@@ -17,11 +19,13 @@ class MapBridge(QObject):
     def reportWaypointMove(self, index, lat, lng):
         self.waypointMoved.emit(index, lat, lng)
 
+
 class MapVisualization(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.on_waypoints_updated = None
         self.current_waypoints = []
+        self._map_loaded = False
         self.init_ui()
 
     def init_ui(self):
@@ -29,8 +33,8 @@ class MapVisualization(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
 
         self.map_view = QWebEngineView()
-        
-        from PySide6.QtWebChannel import QWebChannel
+        self.map_view.loadFinished.connect(self._on_map_load_finished)
+
         self.channel = QWebChannel()
         self.bridge = MapBridge()
         self.bridge.waypointMoved.connect(self.handle_waypoint_dragged)
@@ -69,7 +73,7 @@ class MapVisualization(QWidget):
             <div id="map"></div>
             <script>
                 var map = L.map('map').setView([-8.0476, -34.8770], 13);
-                
+
                 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                     maxZoom: 19,
                     attribution: '&copy; OpenStreetMap contributors'
@@ -79,9 +83,11 @@ class MapVisualization(QWidget):
                 var polyline = L.polyline([], {color: '#087BFF', weight: 4, opacity: 0.95}).addTo(map);
                 var bridge = null;
 
-                new QWebChannel(qt.webChannelTransport, function(channel) {
-                    bridge = channel.objects.bridge;
-                });
+                if (typeof QWebChannel !== "undefined" && typeof qt !== "undefined" && qt.webChannelTransport) {
+                    new QWebChannel(qt.webChannelTransport, function(channel) {
+                        bridge = channel.objects.bridge;
+                    });
+                }
 
                 function setRoute(waypointCoords) {
                     markers.forEach(m => map.removeLayer(m));
@@ -123,7 +129,7 @@ class MapVisualization(QWidget):
 
                 function getCurrentMapState() {
                     var currentMarkers = markers.map(m => ({
-                        lat: m.getLatLng().lat, 
+                        lat: m.getLatLng().lat,
                         lng: m.getLatLng().lng
                     }));
                     var center = map.getCenter();
@@ -136,8 +142,17 @@ class MapVisualization(QWidget):
         </body>
         </html>
         """
-        self.map_view.setHtml(html_content)
+        self.map_view.setHtml(html_content, QUrl("qrc:/"))
         layout.addWidget(self.map_view)
+
+    def _on_map_load_finished(self, ok):
+        self._map_loaded = bool(ok)
+        if self._map_loaded and self.current_waypoints:
+            self._push_route_to_js(self.current_waypoints)
+            first = self.current_waypoints[0]
+            self.map_view.page().runJavaScript(
+                f"map.setView([{first['lat']}, {first['lng']}], map.getZoom());"
+            )
 
     def handle_waypoint_dragged(self, index, lat, lng):
         if 0 <= index < len(self.current_waypoints):
@@ -154,7 +169,7 @@ class MapVisualization(QWidget):
             data = json.loads(result)
             self.current_waypoints = data["markers"]
             center = data["center"]
-            
+
             self.current_waypoints.append({"lat": center["lat"], "lng": center["lng"]})
             self._sync_route(self.current_waypoints)
 
@@ -166,16 +181,53 @@ class MapVisualization(QWidget):
         if result:
             data = json.loads(result)
             self.current_waypoints = data["markers"]
-            
+
             if self.current_waypoints:
                 self.current_waypoints.pop()
                 self._sync_route(self.current_waypoints)
 
-    def _sync_route(self, waypoints):
-        self.current_waypoints = waypoints
+    def _push_route_to_js(self, waypoints):
         js_data = json.dumps(waypoints)
         script = f"setRoute({js_data});"
         self.map_view.page().runJavaScript(script)
-        
+
+    def _sync_route(self, waypoints):
+        self.current_waypoints = waypoints
+        if self._map_loaded:
+            self._push_route_to_js(waypoints)
+
         if self.on_waypoints_updated:
             self.on_waypoints_updated(waypoints)
+
+    def get_mission_data(self):
+        return [
+            {"lat": float(pt["lat"]), "lng": float(pt["lng"])}
+            for pt in self.current_waypoints
+            if isinstance(pt, dict) and "lat" in pt and "lng" in pt
+        ]
+
+    def load_mission_data(self, waypoints):
+        if not isinstance(waypoints, list):
+            raise ValueError("A lista de waypoints deve ser uma lista.")
+
+        normalized = []
+        for idx, item in enumerate(waypoints):
+            if not isinstance(item, dict):
+                raise ValueError(f"Waypoint na posição {idx} deve ser um objeto.")
+            if "lat" not in item or "lng" not in item:
+                raise ValueError(f"Waypoint na posição {idx} sem 'lat' ou 'lng'.")
+            try:
+                lat = float(item["lat"])
+                lng = float(item["lng"])
+            except (TypeError, ValueError):
+                raise ValueError(f"Coordenadas inválidas no waypoint {idx}.")
+            if not (-90.0 <= lat <= 90.0 and -180.0 <= lng <= 180.0):
+                raise ValueError(f"Coordenadas fora do intervalo no waypoint {idx}.")
+            normalized.append({"lat": lat, "lng": lng})
+
+        self._sync_route(normalized)
+        if self._map_loaded and normalized:
+            first = normalized[0]
+            self.map_view.page().runJavaScript(
+                f"map.setView([{first['lat']}, {first['lng']}], map.getZoom());"
+            )

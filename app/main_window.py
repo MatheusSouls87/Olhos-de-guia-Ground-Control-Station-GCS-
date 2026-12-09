@@ -8,6 +8,7 @@ Projeto: Olhos de Águia
 
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
+    QFileDialog,
     QHBoxLayout,
     QLabel,
     QMainWindow,
@@ -22,6 +23,8 @@ from ui.battery_widget import BatteryWidget
 from ui.panels.connection_panel import ConnectionPanel
 from ui.panels.mission_panel import MissionEditorTab
 from ui.panels.telemetry_panel import TelemetryPanel
+
+from mission.mission_storage import load_mission_from_json, save_mission_to_json
 
 
 class MainWindow(QMainWindow):
@@ -53,16 +56,18 @@ class MainWindow(QMainWindow):
         file_menu = menubar.addMenu("Arquivo")
 
         create_mission_action = QAction("Criar Missão", self)
-        save_mission_action = QAction("Salvar Missão", self)
-        load_mission_action = QAction("Carregar Missão", self)
+        self.save_mission_action = QAction("Salvar Missão", self)
+        self.load_mission_action = QAction("Carregar Missão", self)
         exit_action = QAction("Sair", self)
 
         create_mission_action.triggered.connect(self.action_open_mission_tab)
+        self.save_mission_action.triggered.connect(self.action_save_mission)
+        self.load_mission_action.triggered.connect(self.action_load_mission)
         exit_action.triggered.connect(self.close)
 
         file_menu.addAction(create_mission_action)
-        file_menu.addAction(save_mission_action)
-        file_menu.addAction(load_mission_action)
+        file_menu.addAction(self.save_mission_action)
+        file_menu.addAction(self.load_mission_action)
         file_menu.addSeparator()
         file_menu.addAction(exit_action)
 
@@ -112,6 +117,12 @@ class MainWindow(QMainWindow):
         self.tab_widget.addTab(self.tab_telemetry, "Telemetria")
         self.tab_widget.tabBar().setTabButton(0, QTabBar.ButtonPosition.RightSide, None)
 
+    def _get_active_mission_tab(self):
+        current_widget = self.tab_widget.currentWidget()
+        if current_widget is None or current_widget is self.tab_telemetry:
+            return None
+        return current_widget
+
     def create_telemetry_tab(self):
         widget = QWidget()
         layout = QVBoxLayout(widget)
@@ -138,16 +149,15 @@ class MainWindow(QMainWindow):
 
         btn_cancel = msg_box.addButton("Cancelar", QMessageBox.RejectRole)
 
-
         msg_box.exec()
 
         if msg_box.clickedButton() == btn_cancel:
             return
 
-        mission_type = "waypoints" if msg_box.clickedButton() == btn_waypoints else "model"
+        mission_type = ("waypoints" if msg_box.clickedButton() == btn_waypoints else "model")
 
         editor_widget = MissionEditorTab(mission_type=mission_type)
-        tab_title = "Missão - Waypoints" if mission_type == "waypoints" else "Missão - Modelo"
+        tab_title = ("Missão - Waypoints" if mission_type == "waypoints" else "Missão - Modelo")
 
         index = self.tab_widget.addTab(editor_widget, tab_title)
         self.tab_widget.setCurrentIndex(index)
@@ -159,33 +169,15 @@ class MainWindow(QMainWindow):
             widget_to_close.deleteLater()
 
     def connect_components(self):
-        self.connection_panel.disconnect_requested.connect(
-            self.disconnect_vehicle
-        )
-        self.connection_panel.client_ready.connect(
-            self.on_client_ready
-        )
-        self.connection_panel.connection_status_changed.connect(
-            self.status_label.setText
-        )
-        self.connection_panel.connection_state_changed.connect(
-            self._set_status_state
-        )
-        self.connection_panel.connection_failed.connect(
-            self.on_connection_failed
-        )
-        self.connection_panel.shutdown_ready.connect(
-            self.close
-        )
-        self.telemetry_panel.status_changed.connect(
-            self._on_telemetry_status_changed
-        )
-        self.telemetry_panel.battery_updated.connect(
-            self.battery_widget.update_battery
-        )
-        self.telemetry_panel.battery_reset.connect(
-            self.battery_widget.reset_battery
-        )
+        self.connection_panel.disconnect_requested.connect(self.disconnect_vehicle)
+        self.connection_panel.client_ready.connect(self.on_client_ready)
+        self.connection_panel.connection_status_changed.connect(self.status_label.setText)
+        self.connection_panel.connection_state_changed.connect(self._set_status_state)
+        self.connection_panel.connection_failed.connect(self.on_connection_failed)
+        self.connection_panel.shutdown_ready.connect(self.close)
+        self.telemetry_panel.status_changed.connect(self._on_telemetry_status_changed)
+        self.telemetry_panel.battery_updated.connect(self.battery_widget.update_battery)
+        self.telemetry_panel.battery_reset.connect(self.battery_widget.reset_battery)
 
     def on_client_ready(self, mavlink_client):
         self.telemetry_panel.start_monitoring(mavlink_client)
@@ -215,3 +207,47 @@ class MainWindow(QMainWindow):
             return
 
         event.accept()
+
+    def action_save_mission(self):
+        mission_tab = self._get_active_mission_tab()
+        if mission_tab is None:
+            QMessageBox.warning(self, "Nenhuma missão ativa", "Abra ou selecione uma aba de missão antes de salvar.",)
+            return
+
+        file_path, _ = QFileDialog.getSaveFileName(self, "Salvar Missão", "", "Arquivos JSON (*.json)",)
+        if not file_path:
+            return
+
+        try:
+            mission_data = mission_tab.get_mission_data()
+            saved_path = save_mission_to_json(file_path, mission_data)
+        except Exception as exc:
+            QMessageBox.critical(self, "Erro ao salvar missão", f"Não foi possível salvar a missão:\n{exc}",)
+            return
+
+        QMessageBox.information(self, "Missão salva", f"Missão salva com sucesso em:\n{saved_path}",)
+
+    def action_load_mission(self):
+        file_path, _ = QFileDialog.getOpenFileName(self, "Carregar Missão", "", "Arquivos JSON (*.json)",)
+        if not file_path:
+            return
+
+        try:
+            mission_data = load_mission_from_json(file_path)
+            mission_type = mission_data.get("mission_type", "model")
+
+            mission_tab = self._get_active_mission_tab()
+            if (
+                mission_tab is None
+                or getattr(mission_tab, "mission_type", None) != mission_type
+            ):
+                mission_tab = MissionEditorTab(mission_type=mission_type)
+                tab_title = ("Missão - Waypoints"if mission_type == "waypoints"
+                    else "Missão - Modelo"
+                )
+                index = self.tab_widget.addTab(mission_tab, tab_title)
+                self.tab_widget.setCurrentIndex(index)
+
+            mission_tab.load_mission_data(mission_data)
+        except Exception as exc:
+            QMessageBox.critical(self, "Erro ao carregar missão", f"Não foi possível carregar a missão:\n{exc}",)
