@@ -20,8 +20,8 @@ Plataforma de voo: frame F450, motores A2212 1000KV, ESCs de 40 A e bateria LiPo
 ## Como executar
 
 ```bash
-git clone https://github.com/MatheusSouls87/Olhos-de-guia-Ground-Control-Station-GCS-.git
-cd Olhos-de-guia-Ground-Control-Station-GCS-
+git clone https://github.com/MatheusSouls87/Olhos-de-aguia-Ground-Control-Station-GCS-.git
+cd Olhos-de-aguia-Ground-Control-Station-GCS-
 python -m venv .venv
 # Windows: .venv\Scripts\activate   |   Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
